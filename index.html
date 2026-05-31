@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ghost Candy Horror</title>
+<style>
+body { margin: 0; overflow: hidden; background: black; }
+#ui {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: Arial;
+    z-index: 10;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">🍬 Candy: 0</div>
+
+<!-- 🔊 เสียงผี -->
+<audio id="ghostSound"
+src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_d7b9c1c7a3.mp3?filename=ghost-124262.mp3"
+preload="auto"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+// ===== Scene =====
+let scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000, 5, 40);
+
+// ===== Camera =====
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+
+// ===== Renderer =====
+let renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// ===== Light =====
+let light = new THREE.PointLight(0xffffff, 1, 20);
+scene.add(light);
+
+// ===== Floor =====
+let floor = new THREE.Mesh(
+    new THREE.BoxGeometry(50,1,50),
+    new THREE.MeshBasicMaterial({color:"gray"})
+);
+floor.position.y = -1;
+scene.add(floor);
+
+// ===== Player =====
+let player = new THREE.Mesh(
+    new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshBasicMaterial({color:"red"})
+);
+scene.add(player);
+
+// ===== Ghost =====
+let ghost = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5,1.5,1.5),
+    new THREE.MeshBasicMaterial({color:"purple"})
+);
+ghost.position.set(8,0,8);
+scene.add(ghost);
+
+// ===== Candy =====
+let candies = [];
+for(let i=0;i<6;i++){
+    let c = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3),
+        new THREE.MeshBasicMaterial({color:"yellow"})
+    );
+    c.position.set(Math.random()*20-10,0,Math.random()*20-10);
+    scene.add(c);
+    candies.push(c);
+}
+
+let candyCount = 0;
+
+// ===== Sound =====
+let ghostSound = document.getElementById("ghostSound");
+let soundPlayed = false;
+
+// ===== Controls =====
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+// ===== Camera =====
+camera.position.y = 2;
+
+// ===== Random scary sound =====
+function playRandomScare(){
+    let a = new Audio("https://cdn.pixabay.com/download/audio/2022/10/16/audio_7a4f1c3d2e.mp3?filename=horror-ambient-121592.mp3");
+    a.volume = 0.5;
+    a.play();
+}
+
+setInterval(() => {
+    if(Math.random() < 0.25){
+        playRandomScare();
+    }
+}, 10000);
+
+// ===== Game Loop =====
+function animate(){
+    requestAnimationFrame(animate);
+
+    // Move
+    if(keys["w"]) player.position.z -= 0.15;
+    if(keys["s"]) player.position.z += 0.15;
+    if(keys["a"]) player.position.x -= 0.15;
+    if(keys["d"]) player.position.x += 0.15;
+
+    // Camera follow
+    camera.position.x = player.position.x;
+    camera.position.z = player.position.z + 5;
+    camera.lookAt(player.position);
+
+    // Light follow
+    light.position.set(player.position.x, 2, player.position.z);
+
+    // Ghost AI (ไล่ผู้เล่น)
+    ghost.position.lerp(player.position, 0.01);
+
+    // Sound when near ghost
+    let dist = player.position.distanceTo(ghost.position);
+
+    if(dist < 3 && !soundPlayed){
+        ghostSound.play();
+        soundPlayed = true;
+    }
+    if(dist >= 3){
+        soundPlayed = false;
+    }
+
+    // Collect candy
+    candies.forEach((c,i)=>{
+        if(c && player.position.distanceTo(c.position) < 1){
+            scene.remove(c);
+            candies[i] = null;
+            candyCount++;
+            document.getElementById("ui").innerText = "🍬 Candy: " + candyCount;
+        }
+    });
+
+    renderer.render(scene, camera);
+}
+
+animate();
+</script>
+
+</body>
+  </html>
